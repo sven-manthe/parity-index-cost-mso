@@ -1,5 +1,9 @@
 # The nondeterministic parity index and cost monadic logic on infinite trees
 
+This repository contains an AI-generated proof of decidability of the Mostowski index problem and undecidability of Cost-MSO. The paper without the formalization will be uploaded to Hexagon.
+I was aware of similarities between finite memory determinacy questions for the Borel monadic theory of the binary tree and Cost-MSO. Following my AI-assisted undecidability proof for the former theory, I asked ChatGPT Astra 6.2 and 6.3 to investigate the latter. They immediately provided a counterexample to a finite memory conjecture and, moreover, were able to pursue the problem autonomously, enumerating small examples as for the Borel games (a more detailed discussion of the general approach with less autonomous AI can be found in https://arxiv.org/abs/2612.49160). I only contributed high-level guidance to these proofs, and do not understand them on a technical level. They have been formalized in Lean and I am confident in their correctness. Since such conjectures are now apparently resolved with relative ease, the main achievement will be human understanding. Since I am skeptical that I will provide a human-written version in the near future, I decided to share the current proof. I would be happy to either see accounts of this proof or see independent solutions.
+The remainder of the README is AI-generated.
+
 [Read the paper](paper/joint.pdf) · [Single-file TeX source](paper/joint.tex) · [Proof map](MAP.md) · [Verification report](AUDIT.md)
 
 The paper gives a decision and synthesis procedure for separation by
