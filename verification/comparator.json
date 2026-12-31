@@ -1,0 +1,44 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Index.Table.index_iff",
+    "Index.Table.separation_iff",
+    "Index.Table.reindexContract",
+    "Index.Table.separateContract",
+    "Index.Table.minimalIndices_iff",
+    "Index.Table.minimalAutomata_sound",
+    "Index.Table.minimalAutomata_iff",
+    "Pilot.Machines.index",
+    "Pilot.Machines.separation",
+    "Pilot.Machines.reindex",
+    "Pilot.Machines.separate",
+    "Pilot.Machines.listContract",
+    "Index.Table.domainTest_iff",
+    "Index.Table.domainSolve_yes",
+    "Index.Table.domainSolve_no",
+    "Cost.Computation.finite_complete",
+    "Cost.Computation.domination_complete",
+    "Cost.Computation.equivalence_complete",
+    "Cost.Computation.undecidable",
+    "Cost.Computation.four_blocks",
+    "Cost.Computation.three_blocks",
+    "Cost.Computation.fragment_complete",
+    "Cost.Computation.longer_complete"
+  ],
+  "definition_names": [
+    "Index.Table.indexTest",
+    "Index.Table.separationTest",
+    "Index.Table.reindex",
+    "Index.Table.separate",
+    "Index.Table.minimalIndices",
+    "Index.Table.minimalAutomata",
+    "Index.Table.domainTest",
+    "Index.Table.domainSolve"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

@@ -1,0 +1,413 @@
+import Index.Statement
+import Cost.Token
+
+/- This is the question for Lake Comparator, outside the library targets.
+   Only the eight algorithm bodies below and the requested proofs are holes.
+   The machine semantics and encodings are fixed, not definition holes. -/
+namespace Index.Table
+variable {l : Nat} (X Y : Table l) (lo width : Nat)
+
+def indexTest (_ : Table l) (_ _ : Nat) : Bool := by sorry
+def separationTest (_ _ : Table l) (_ _ : Nat) : Bool := by sorry
+def reindex (_ : Table l) (_ _ : Nat) : Option (Table l) := by sorry
+def separate (_ _ : Table l) (_ _ : Nat) : Option (Table l) := by sorry
+
+theorem index_iff :
+    X.indexTest lo width = true ↔ ∃ B, equivalentIn B X lo width := by sorry
+
+theorem separation_iff :
+    X.separationTest Y lo width = true ↔ ∃ B, separates B X Y lo width := by sorry
+
+theorem reindexContract :
+    (X.reindex lo width = none → ¬ ∃ B, equivalentIn B X lo width) ∧
+    ∀ B, X.reindex lo width = some B → equivalentIn B X lo width := by sorry
+
+theorem separateContract :
+    (X.separate Y lo width = none → ¬ ∃ B, separates B X Y lo width) ∧
+    ∀ B, X.separate Y lo width = some B → separates B X Y lo width := by sorry
+
+def feasible (A : Table l) (a w : Nat) := ∃ B, equivalentIn B A a w
+def minimal (A : Table l) (a w : Nat) :=
+  A.feasible a w ∧ ∀ b v, a ≤ b → b+v ≤ a+w → A.feasible b v → w ≤ v
+
+def minimalIndices (_ : Table l) : List (Nat × Nat) := by sorry
+def minimalAutomata (_ : Table l) : List ((Nat × Nat) × Table l) := by sorry
+
+theorem minimalIndices_iff (a w : Nat) :
+    (a,w) ∈ X.minimalIndices ↔ a ≤ 1 ∧ X.minimal a w := by sorry
+
+theorem minimalAutomata_sound (a w : Nat) (B : Table l)
+    (h : ((a,w),B) ∈ X.minimalAutomata) :
+    a ≤ 1 ∧ X.minimal a w ∧ B.equivalentIn X a w := by sorry
+
+theorem minimalAutomata_iff (a w : Nat) :
+    (∃ B, ((a%2,w),B) ∈ X.minimalAutomata) ↔ X.minimal a w := by sorry
+end Index.Table
+
+namespace Pilot
+open Index
+abbrev Store := Nat → Nat
+
+/-- Each tape is indexed relative to its head. -/
+abbrev Tape := Int → Bool
+def unary (n : Nat) : Tape := fun j => decide (0 ≤ j ∧ j < n)
+
+inductive Op
+  | left (i : Nat)
+  | mark (i : Nat)
+  | pop (i : Nat)
+  | onBlank (i target : Nat)
+  | goto (target : Nat)
+
+abbrev Bank (n : Nat) := Fin n → Tape
+def encode (n : Nat) (s : Store) : Bank n := fun i => unary (s i.val)
+
+def change {n : Nat} (t : Bank n) (i : Nat) (f : Tape → Tape) : Bank n :=
+  fun j => if j.val = i then f (t j) else t j
+
+def Op.act {n : Nat} (pc : Nat) (t : Bank n) : Op → Nat × Bank n
+  | .left i => (pc+1,change t i fun a j => a (j-1))
+  | .mark i => (pc+1,change t i fun a j => if j = 0 then true else a j)
+  | .pop i => (pc+1,change t i fun a j =>
+      if a 0 then (if j = -1 then false else a (j+1)) else a j)
+  | .onBlank i dest =>
+    (if h : i < n then (if t ⟨i,h⟩ 0 then pc+1 else dest) else dest,t)
+  | .goto dest => (dest,t)
+
+/-- Execution stops at the first missing instruction. -/
+def step {n : Nat} (p : List Op) (z : Nat × Bank n) : Option (Nat × Bank n) :=
+  p[z.1]?.map (Op.act z.1 z.2)
+
+inductive Reaches {n : Nat} (p : List Op) : Nat × Bank n → Nat × Bank n → Prop
+  | refl : Reaches p a a
+  | cons : step p a = some b → Reaches p b c → Reaches p a c
+
+def pair (a b : Nat) := (a+b)^2 + (a+1)
+
+def pack : List Nat → Nat
+  | [] => 0
+  | x :: xs => pair (x+1) (pack xs)
+
+variable {l n : Nat}
+
+def tuple (z : Fin n × Fin l × Fin n × Fin n) :=
+  pair z.1.val (pair z.2.1.val (pair z.2.2.1.val z.2.2.2.val))
+
+def table (A : Table l) :=
+  pair l (pair A.states (pair (pack (A.initial.map Fin.val))
+    (pair (pack A.priority.toList) (pack (A.transitions.map tuple)))))
+
+namespace Machines
+
+def indexCode {l : Nat} (A : Table l) (lo width : Nat) :=
+  pair (table A) (pair lo width)
+
+def separationCode {l : Nat} (A B : Table l) (lo width : Nat) :=
+  pair (table A) (indexCode B lo width)
+
+/-- Start at instruction zero with the input on tape zero and all other
+tapes blank. Halt with the input intact and the answer on tape one. -/
+def Outputs (m : Nat) (program : List Op) (z out : Nat) : Prop :=
+  ∃ t : Store, t 0 = z ∧ t 1 = out ∧
+    Reaches program (0,encode m (fun i => if i < 1 then z else 0))
+      (program.length,encode m t) ∧
+    step program (program.length,encode m t) = none
+
+theorem index :
+    ∃ (m : Nat) (_ : 1 < m) (program : List Op), ∀ {l : Nat} (A : Table l) (lo width : Nat),
+      ∃ z, Outputs m program (indexCode A lo width) z ∧
+        z ≤ 1 ∧ (z = 1 ↔ ∃ T : Table l, T.equivalentIn A lo width) := by sorry
+
+theorem separation :
+    ∃ (m : Nat) (_ : 1 < m) (program : List Op), ∀ {l : Nat} (A B : Table l) (lo width : Nat),
+      ∃ z, Outputs m program (separationCode A B lo width) z ∧
+        z ≤ 1 ∧ (z = 1 ↔ ∃ T : Table l, T.separates A B lo width) := by sorry
+
+theorem reindex :
+    ∃ (m : Nat) (_ : 1 < m) (program : List Op), ∀ {l : Nat} (A : Table l) (lo width : Nat),
+      ∃ z, Outputs m program (indexCode A lo width) z ∧
+        ((z = 0 ∧ ¬∃ T : Table l, T.equivalentIn A lo width) ∨
+          ∃ T : Table l, T.equivalentIn A lo width ∧ z = table T + 1) := by sorry
+
+theorem separate :
+    ∃ (m : Nat) (_ : 1 < m) (program : List Op), ∀ {l : Nat} (A B : Table l) (lo width : Nat),
+      ∃ z, Outputs m program (separationCode A B lo width) z ∧
+        ((z = 0 ∧ ¬∃ T : Table l, T.separates A B lo width) ∨
+          ∃ T : Table l, T.separates A B lo width ∧ z = table T + 1) := by sorry
+
+theorem listContract :
+    ∃ (m : Nat) (_ : 1 < m) (program : List Op), ∀ {l : Nat} (A : Table l),
+      Outputs m program (table A) (pack (A.minimalIndices.map (fun p => pair p.1 p.2))) := by sorry
+
+end Machines
+end Pilot
+
+/- The universal sublanguage property, with exact recognition on all
+   trees. The Boolean test and the result table are implementations. -/
+namespace Index.Table
+variable {l : Nat} (D A : Table l) (a w : Nat)
+
+def allSublanguages :=
+  ∀ X : Table l, (∀ t, X.accepts t → D.accepts t) →
+    ∃ B, equivalentIn B X a w
+
+def domainTest (_ : Table l) (_ _ : Nat) : Bool := by sorry
+def domainSolve (_ _ : Table l) (_ _ : Nat) : Table l := by sorry
+
+theorem domainTest_iff : D.domainTest a w ↔ D.allSublanguages a w := by sorry
+
+theorem domainSolve_yes (yes : D.domainTest a w) :
+    (D.domainSolve A a w).inside a w ∧
+    ∀ t, (D.domainSolve A a w).accepts t ↔ D.accepts t ∧ A.accepts t := by sorry
+
+theorem domainSolve_no (no : D.domainTest a w = false) :
+    (∀ t, (D.domainSolve A a w).accepts t → D.accepts t) ∧
+    ¬ ∃ B, equivalentIn B (D.domainSolve A a w) a w := by sorry
+
+end Index.Table
+
+/- Cost logic. The syntax, semantics, codes, tape model and arithmetic
+   classes are part of the challenge. No decision procedure, translator
+   or reduction is part of the specification. -/
+namespace Pilot
+universe u
+def Keep (n : Nat) (s t : Store) := ∀ j < n, t j = s j
+
+def input {X : Type u} (e : X → Store) (k : Nat) (x : X) : Store :=
+  fun i => if i < k then e x i else 0
+
+/-- Input on tapes 0 to k-1. Halt with the input intact and output on
+tape k. Higher tapes start blank and need not be cleared on return. -/
+def Computes {X : Type u} (e : X → Store) (k : Nat) (f : X → Nat) :=
+  ∃ (n : Nat) (_ : k < n) (p : List Op), ∀ x, ∃ t : Store,
+    Keep k (e x) t ∧ t k = f x ∧
+    Reaches p (0,encode n (input e k x)) (p.length,encode n t) ∧
+    step p (p.length,encode n t) = none
+
+end Pilot
+
+namespace Cost.Machine
+open Pilot
+namespace Sim
+def arguments (y j s : Nat) : Store :=
+  fun i => if i = 0 then y else if i = 1 then j else if i = 2 then s else 0
+
+def testEnv (a : Nat × Nat × Nat) : Store :=
+  arguments a.1 a.2.1 a.2.2
+end Sim
+
+abbrev Predicate := Nat → Nat → Nat → Prop
+
+open Classical in
+def Decides (Q : Predicate) :=
+  Computes Sim.testEnv 3 (fun a => (decide (Q a.1 a.2.1 a.2.2)).toNat)
+
+def Computable (f : Nat → Nat) := Computes (fun y _ => y) 1 f
+
+abbrev Problem := Nat → Prop
+
+def SigmaOne (P : Problem) :=
+  ∃ Q, Decides Q ∧ ∀ y, P y ↔ ∃ s, Q y 0 s
+
+def PiTwo (P : Problem) :=
+  ∃ Q, Decides Q ∧ ∀ y, P y ↔ ∀ j, ∃ s, Q y j s
+
+def Complete (Γ : Problem → Prop) (P : Problem) :=
+  Γ P ∧ ∀ R, Γ R → ∃ f, Computable f ∧ ∀ y, P (f y) ↔ R y
+
+open Classical in
+def DecidableProblem (R : Problem) :=
+  Computable (fun x => (decide (R x)).toNat)
+end Cost.Machine
+
+namespace Index
+abbrev Factor.Addr := List Bool
+
+structure Listing (X : Type) where
+  elems : List X
+  covers : ∀ x, x ∈ elems
+namespace Listing
+variable {X : Type} (xs : Listing X)
+abbrev Id := Fin xs.elems.length
+def code [DecidableEq X] (x : X) : xs.Id :=
+  ⟨xs.elems.idxOf x,List.idxOf_lt_length_iff.mpr (xs.covers x)⟩
+end Listing
+end Index
+namespace Pilot.Games
+open Index
+def number {A : Type} [DecidableEq A] (l : Listing A) (a : A) := (l.code a).val
+end Pilot.Games
+
+namespace Cost.Prefix
+open Index.Factor
+def AtLeast (a : Nat) (P : Addr → Prop) :=
+  ∃ u : Fin a → Addr, (∀ i j, u i = u j → i = j) ∧ ∀ i, P (u i)
+end Cost.Prefix
+
+namespace Cost.Syntax
+open Index Index.Factor
+open Cost.Prefix
+
+abbrev Var (V : Type) (n : Nat) := V ⊕ Fin n
+abbrev Env (V : Type) (n : Nat) := Var V n → Bool
+
+variable {V L : Type} {n : Nat}
+
+def extend (x : Env V n) (b : Bool) : Env V (n+1)
+  | .inl v => x (.inl v)
+  | .inr i => Fin.cases b (fun j => x (.inr j)) i
+
+def push (t : Addr → Env V n) (X : Addr → Bool) : Addr → Env V (n+1) :=
+  fun u => extend (t u) (X u)
+
+inductive MSO (V : Type) : Nat → Type where
+  | bot {n : Nat} : MSO V n
+  | root {n : Nat} (x : Var V n) : MSO V n
+  | singleton {n : Nat} (x : Var V n) : MSO V n
+  | subset {n : Nat} (x y : Var V n) : MSO V n
+  | child {n : Nat} (x : Var V n) (d : Bool) (y : Var V n) : MSO V n
+  | neg {n : Nat} (p : MSO V n) : MSO V n
+  | disj {n : Nat} (p q : MSO V n) : MSO V n
+  | conj {n : Nat} (p q : MSO V n) : MSO V n
+  | ex {n : Nat} (p : MSO V (n+1)) : MSO V n
+
+namespace MSO
+
+def eval : {n : Nat} → MSO V n → (Addr → Env V n) → Prop
+  | _,.bot,_ => False
+  | _,.root x,t => t [] x = true
+  | _,.singleton x,t => ∃ a : Addr, ∀ u, t u x = true ↔ u = a
+  | _,.subset x y,t => ∀ u, t u x = true → t u y = true
+  | _,.child x d y,t => ∀ u, t u x = true → t (u++[d]) y = true
+  | _,.neg p,t => ¬ p.eval t
+  | _,.disj p q,t => p.eval t ∨ q.eval t
+  | _,.conj p q,t => p.eval t ∧ q.eval t
+  | _,.ex p,t => ∃ X, p.eval (push t X)
+end MSO
+
+inductive Formula (V : Type) : Nat → Type where
+  | plain {n : Nat} (p : MSO V n) : Formula V n
+  | size {n : Nat} (x : Var V n) : Formula V n
+  | disj {n : Nat} (p q : Formula V n) : Formula V n
+  | conj {n : Nat} (p q : Formula V n) : Formula V n
+  | ex {n : Nat} (p : Formula V (n+1)) : Formula V n
+  | all {n : Nat} (p : Formula V (n+1)) : Formula V n
+
+namespace Formula
+variable {V : Type} {n : Nat}
+
+def eval (b : Nat) : {n : Nat} → Formula V n → (Addr → Env V n) → Prop
+  | _,.plain p,t => p.eval t
+  | _,.size x,t => ¬ AtLeast (b+1) (fun u => t u x = true)
+  | _,.disj p q,t => p.eval b t ∨ q.eval b t
+  | _,.conj p q,t => p.eval b t ∧ q.eval b t
+  | _,.ex p,t => ∃ X, p.eval b (push t X)
+  | _,.all p,t => ∀ X, p.eval b (push t X)
+
+abbrev Closed := Formula Empty 0
+def blank : Addr → Env Empty 0 := fun _ _ => false
+end Formula
+
+namespace Embed
+def Finite (p : Formula.Closed) := ∃ b, p.eval b Formula.blank
+end Embed
+
+namespace Blocks
+def flat : {n : Nat} → Formula Empty n → Bool
+  | _,.plain _ | _,.size _ => true
+  | _,.ex _ | _,.all _ => false
+  | _,.disj p q | _,.conj p q => flat p && flat q
+
+def wrap (e : Bool) : (k : Nat) → Formula Empty (n+k) → Formula Empty n
+  | 0,p => p
+  | k+1,p => wrap e k (if e then .ex p else .all p)
+
+def InOrder : List Bool → {n : Nat} → Formula Empty n → Prop
+  | [],_,p => flat p = true
+  | e :: l,n,p => ∃ k, ∃ q : Formula Empty (n+k), p = wrap e k q ∧ InOrder l q
+
+def alternating : Bool → Nat → List Bool
+  | _,0 => []
+  | e,k+1 => e :: alternating (!e) k
+end Blocks
+end Cost.Syntax
+
+namespace Cost.Computation
+open Pilot Index Index.Factor Cost.Syntax
+abbrev Bits (k : Nat) := Fin k → Bool
+abbrev Track (k : Nat) := Addr → Bits k
+abbrev Pred (k : Nat) := Track k → Prop
+
+namespace Op
+def listing : Listing Op :=
+  ⟨[bot,root,singleton,subset,child false,child true,size,neg,disj,conj,ex,all,plain],
+    by intro i; cases i <;> simp⟩
+
+def tag (i : Op) := Games.number listing i
+end Op
+
+variable {k : Nat}
+
+def variableIndex : Var Empty k → Fin k := Sum.elim Empty.elim id
+def env (t : Track k) : Addr → Env Empty k := fun u i => t u (variableIndex i)
+def atom (op : Op) (n i : Nat) := pair op.tag (pair n i)
+def token (op : Op) (n : Nat) := pair op.tag n
+
+def ordinary : {k : Nat} → MSO Empty k → List Nat
+  | k,.bot => [atom .bot k 0]
+  | k,.root x => [atom .root k (variableIndex x).val]
+  | k,.singleton x => [atom .singleton k (variableIndex x).val]
+  | k,.subset x y => [atom .subset k (pair (variableIndex x).val (variableIndex y).val)]
+  | k,.child x d y => [atom (.child d) k (pair (variableIndex x).val (variableIndex y).val)]
+  | k,.neg p => token .neg k :: ordinary p
+  | k,.disj p q => token .disj k :: (ordinary p ++ ordinary q)
+  | k,.conj p q => token .conj k :: (ordinary p ++ ordinary q)
+  | k,.ex p => token .ex k :: ordinary p
+
+def word : {k : Nat} → Formula Empty k → List Nat
+  | k,.plain p => token .plain k :: ordinary p
+  | k,.size x => [atom .size k (variableIndex x).val]
+  | k,.disj p q => token .disj k :: (word p ++ word q)
+  | k,.conj p q => token .conj k :: (word p ++ word q)
+  | k,.ex p => token .ex k :: word p
+  | k,.all p => token .all k :: word p
+
+def code (p : Formula Empty k) := pack (word p)
+
+def sat (p : Formula Empty k) (b : Nat) : Pred k := fun t => p.eval b (env t)
+
+def finite (z : Nat) := ∃ p : Formula.Closed, code p = z ∧ Embed.Finite p
+
+def fragment (l : List Bool) (z : Nat) :=
+  ∃ p : Formula.Closed, code p = z ∧ Blocks.InOrder l p ∧ Embed.Finite p
+
+def point (p q : Formula Empty k) (b c : Nat) :=
+  ∀ t, sat q b t → sat p c t
+
+def dominates (p q : Formula Empty k) := ∀ b, ∃ c, point p q b c
+def equivalent (p q : Formula Empty k) := dominates p q ∧ dominates q p
+
+def instanceCode (p q : Formula Empty k) := pair k (pair (code p) (code q))
+
+def domination (z : Nat) := ∃ (k : Nat) (p q : Formula Empty k), instanceCode p q = z ∧ dominates p q
+def equivalence (z : Nat) := ∃ (k : Nat) (p q : Formula Empty k), instanceCode p q = z ∧ equivalent p q
+
+open Machine
+abbrev positiveOrder := [true,false,true,false]
+
+theorem finite_complete : Complete SigmaOne finite := by sorry
+theorem domination_complete : Complete PiTwo domination := by sorry
+theorem equivalence_complete : Complete PiTwo equivalence := by sorry
+
+theorem undecidable :
+    ¬ DecidableProblem finite ∧ ¬ DecidableProblem domination ∧ ¬ DecidableProblem equivalence := by sorry
+
+theorem four_blocks : Machine.DecidableProblem (fragment positiveOrder) := by sorry
+theorem three_blocks (a : Bool) : Machine.DecidableProblem (fragment [a,!a,a]) := by sorry
+
+theorem fragment_complete {l : List Bool} (sub : [false,true,false,true].Sublist l) :
+    Complete SigmaOne (fragment l) := by sorry
+
+theorem longer_complete (e : Bool) (k : Nat) :
+    Complete SigmaOne (fragment (Blocks.alternating e (k+5))) := by sorry
+end Cost.Computation

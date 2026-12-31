@@ -1,0 +1,37 @@
+name = "indexPilot"
+defaultTargets = ["Index", "Machines"]
+
+[[lean_lib]]
+name = "Index"
+
+[[lean_lib]]
+name = "Machines"
+roots = [
+  "Pilot",
+  "PilotActive",
+  "PilotBounds",
+  "PilotCandidates",
+  "PilotComparison",
+  "PilotGame",
+  "PilotGraph",
+  "PilotGraphs",
+  "PilotJoint",
+  "PilotLists",
+  "PilotMachines",
+  "PilotMember",
+  "PilotMinimal",
+  "PilotMonitor",
+  "PilotMuller",
+  "PilotObserverSize",
+  "PilotSearch",
+  "PilotSize",
+  "PilotSmall",
+  "PilotTabulate",
+  "PilotTask",
+  "PilotTrees",
+  "PilotTypes",
+  "PilotWordSize",
+]
+
+[[lean_lib]]
+name = "Cost"
